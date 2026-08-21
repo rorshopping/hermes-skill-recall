@@ -45,8 +45,12 @@ ClawHub is another skill registry Hermes reads. It uses a manual web submission.
 
 **Steps:**
 ```bash
-# Create a clean tarball of the skill to upload
-tar -czf recall-skill-v1.0.0.tar.gz SKILL.md README.md PUBLISH.md LICENSE
+# Create a clean tarball of the skill to upload. Package under a top-level
+# recall/ directory so extraction creates ./recall/ instead of dropping
+# files into the caller's working directory.
+mkdir -p recall && cp SKILL.md README.md PUBLISH.md LICENSE recall/
+tar -czf recall-skill-v1.0.0.tar.gz recall
+rm -rf recall
 ```
 Then submit the archive (or a link to this repo) at:
 **https://clawhub.ai/submit**
@@ -60,8 +64,8 @@ done at clawhub.ai/submit.
 
 - [ ] `hermes skills check` passes
 - [ ] Frontmatter has `name`, `description`, `version`, `license`
-- [ ] No secrets / host-specific credentials hard-coded — the skill uses a
-      `HOST`/env vars you must change per deployment. Double-check.
+- [ ] No secrets / host-specific credentials hard-coded — the skill requires
+      `HERMES_DECK_HOST` from the environment (no default). Double-check.
 - [ ] `SKILL.md` is clean UTF-8 (no mojibake — verify, don't just trust a copy)
 - [ ] `LICENSE` is present and matches the `license` field
 - [ ] README + PUBLISH.md are accurate and not version-specific
@@ -73,6 +77,6 @@ done at clawhub.ai/submit.
 
 ## Not-published note
 
-This repo (and the tarball) are stored publicly so the skill is *ready to publish*,
-but it has **not** been submitted to any registry, and no release/tag has been
-created yet. Do the above only when you intend to share it.
+This repo is stored publicly so the skill is *ready to publish*, but it has
+**not** been submitted to any registry, and no release/tag has been created yet.
+Do the above only when you intend to share it.

@@ -1,0 +1,4 @@
+# Release artifacts are built at publish time, not committed
+# (a committed tarball silently drifts from the tracked sources).
+recall-skill-v1.0.0.tar.gz
+*.tar.gz

@@ -17,8 +17,9 @@ Hermes researches the topic, writes a deck file, serves it over HTTP on the loca
 network, and hands back a `recall://import?url=...` link the user taps to import.
 
 > **Configure me first.** Recall imports by pulling JSON off a host your device can
-> reach over the local network. This skill's `HOST` below is the author's home Pi;
-> set it to the host that serves your deck files (see step 4/5).
+> reach over the local network. This skill requires `HERMES_DECK_HOST` to be set in
+> the environment (there is **no default**): export it to the hostname/IP that
+> serves your deck files before running any step (see step 3).
 
 ## Contract (mandatory JSON shape)
 
@@ -43,6 +44,11 @@ Rules:
 
 ## Do this on a request
 
+> Run every shell snippet below in a **single shell session** (or carry the values
+> between steps yourself): later steps reuse variables (`$TOPIC`, `$HOST`,
+> `$DECK_DIR`, `$TS`, `$SLUG`, `$PORT`) that earlier snippets set. In a fresh
+> shell those variables would be empty.
+
 1. **Research.** Use web search (a couple of queries) to ground the cards. That's
    the point of doing this with Hermes instead of typing.
 2. **Synthesize.** Pick the 10–30 most useful, factually-sound flashcards. Choose
@@ -51,7 +57,14 @@ Rules:
    token name:
 
    ```bash
-   HOST="192.168.0.52"          # <-- your deck serving host
+   TOPIC="<user topic>"         # <-- the topic from the user's request
+   if [ -z "$HERMES_DECK_HOST" ]; then
+     echo "ERROR: HERMES_DECK_HOST is not set." >&2
+     echo "Export it to the host that will serve your decks, e.g.:" >&2
+     echo "  export HERMES_DECK_HOST=<your-host-ip-or-name>" >&2
+     exit 1
+   fi
+   HOST="$HERMES_DECK_HOST"     # required env var, no default
    DECK_DIR="${HERMES_DECK_DIR:-$HOME/.hermes/decks}"
    TS=$(date +%s)
    SLUG=$(echo "$TOPIC" | tr '[:upper:]' '[:lower:]' | tr -sc 'a-z0-9' '-')
@@ -66,8 +79,17 @@ Rules:
 
    ```bash
    PORT="${HERMES_DECK_PORT:-8650}"
-   ( cd "$DECK_DIR" && python3 -m http.server "$PORT" --bind 0.0.0.0 >/dev/null 2>&1 & ) 
+   BIND="${HERMES_DECK_BIND:-127.0.0.1}"   # loopback by default; see trust note
+   ( cd "$DECK_DIR" && python3 -m http.server "$PORT" --bind "$BIND" >/dev/null 2>&1 & )
    ```
+
+   > **Trust note:** `python3 -m http.server` has no authentication and no TLS.
+   > The default `127.0.0.1` bind means only this machine can fetch decks. For
+   > the phone to pull the file directly you must expose a LAN interface
+   > (`export HERMES_DECK_BIND=0.0.0.0`, or that interface's IP) — doing so serves
+   > `$DECK_DIR` unauthenticated to everyone on that network: they can read decks
+   > or tamper with the JSON before import (deck-content injection). Only widen
+   > the bind on a network you trust.
 
 5. **Construct the deep link** — URL-encode the full URL, then prefix it:
 
@@ -86,11 +108,21 @@ Rules:
 
 ## Validation (optional)
 
-If you want the deck checked against the app's own parser before delivery, use the
-generator that ships next to the Recall app:
+This skill does **not** bundle Recall's generator/validator — `generate-deck.mts`
+ships with the Recall app, not this repo — so there is no default validation
+command. To validate against the app's own parser, point `HERMES_RECALL_GENERATOR`
+at that script's absolute path; if it is unset (the common case for anyone who
+installed only this skill), skip validation and rely on the JSON contract above.
 
 ```bash
-node --experimental-strip-types scripts/generate-deck.mts --in deck.json --out deck.json '--deck' "$TOPIC" --json
+DECK="$DECK_DIR/${SLUG}-${TS}.json"
+if [ -n "$HERMES_RECALL_GENERATOR" ] && [ -f "$HERMES_RECALL_GENERATOR" ]; then
+  node --experimental-strip-types "$HERMES_RECALL_GENERATOR" \
+    --in "$DECK" --out "$DECK.tmp" '--deck' "$TOPIC" --json \
+    && mv "$DECK.tmp" "$DECK"   # temp output first, then replace: never clobber input
+else
+  echo "Validation skipped: HERMES_RECALL_GENERATOR is not set."
+fi
 ```
 
 ## Notes / gotchas

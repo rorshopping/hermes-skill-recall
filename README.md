@@ -18,8 +18,9 @@ how to publish when ready.
 ## The skill
 
 - [SKILL.md](SKILL.md) — the skill definition (frontmatter + instructions).
-- Configurable via env: `HERMES_DECK_DIR`, `HERMES_DECK_PORT`; the serving host
-  is set in skill step 4/5 (default `192.168.0.52:8650` — change to your host).
+- Configurable via env: `HERMES_DECK_HOST` (**required**, no default — the host
+  that serves deck files), `HERMES_DECK_DIR`, `HERMES_DECK_PORT`, and
+  `HERMES_DECK_BIND` (server bind address, default `127.0.0.1`).
 
 ## Install locally (no publishing required)
 
@@ -32,11 +33,25 @@ hermes skills install recall
 hermes skills list | grep recall
 ```
 
-Or copy the `recall` directory into `~/.hermes/skills/<category>/recall/`.
+Or copy the skill files from this repository — `SKILL.md`, `README.md`,
+`PUBLISH.md`, `LICENSE` (everything lives at the repo root; there is no
+`recall/` subdirectory in the repo itself) — into
+`~/.hermes/skills/<category>/recall/`.
 
 ## Packaged archive
 
-- `recall-skill-v1.0.0.tar.gz` — standalone tarball of the skill for distribution.
+No tarball is committed: a binary artifact checked in next to its sources
+silently drifts on every edit. Build one at release time instead:
+
+```bash
+mkdir -p recall && cp SKILL.md README.md PUBLISH.md LICENSE recall/
+tar -czf recall-skill-v1.0.0.tar.gz recall
+rm -rf recall
+```
+
+Releases package the files under a top-level `recall/` directory so extracting
+creates `./recall/…` rather than dropping files into the current directory.
+Built archives (`*.tar.gz`) are git-ignored.
 
 ## License
 
